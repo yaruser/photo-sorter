@@ -7,6 +7,8 @@
 Один исполняемый файл на WinForms, без установки и внешних зависимостей:
 использует встроенный в Windows .NET Framework 4.8.
 
+**[Скачать готовый PhotoSorter.exe](https://github.com/yaruser/photo-sorter/releases/latest)**
+
 ![Вкладка «Сортировка»](docs/screenshot-sort.png)
 
 ## Что умеет
