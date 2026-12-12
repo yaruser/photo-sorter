@@ -1,0 +1,12 @@
+# сборка
+bin/
+obj/
+*.exe
+*.pdb
+*.user
+
+# временные файлы
+*.tmp
+*.log
+Thumbs.db
+desktop.ini
