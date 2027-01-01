@@ -39,7 +39,6 @@ namespace PhotoSorter
         public bool IncludeVideo = true;
         public bool SeparateNoDate;
         public bool SeparateScreenshots;
-        public bool SeparateVideo;
         public bool CheckArchive = true;
     }
 

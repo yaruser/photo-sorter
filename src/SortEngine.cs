@@ -439,13 +439,7 @@ namespace PhotoSorter
                     }
                 }
 
-                // видео — в отдельную папку, без переименования
-                if (opt.SeparateVideo && f.Kind == FileKind.Video)
-                {
-                    folder = Path.Combine(opt.Destination, "_Видео");
-                    newName = PathUtil.SafeName(f.BaseName, 200) + f.Ext;
-                    item.Note = "видео: в отдельную папку";
-                }
+                // видео раскладывается по датам так же, как фото (папки Год\Год-Месяц)
 
                 // дубль внутри набора
                 if (f.Hash != null && firstByHash.ContainsKey(f.Hash))
