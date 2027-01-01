@@ -33,6 +33,7 @@ namespace PhotoSorter
         ComboBox _cmbMask;
         Label _lblMaskPreview;
         Label _lblMaskHint;
+        ToolTip _tips;
 
         Button _btnStart;
         Button _btnCancel;
@@ -161,7 +162,7 @@ namespace PhotoSorter
             _statusText = new ToolStripStatusLabel("Готово");
             _statusText.Spring = true;
             _statusText.TextAlign = ContentAlignment.MiddleLeft;
-            _statusVersion = new ToolStripStatusLabel("v2.3");
+            _statusVersion = new ToolStripStatusLabel("v2.4");
             _statusVersion.ForeColor = Color.Gray;
             _status.Items.Add(_statusText);
             _status.Items.Add(_statusVersion);
@@ -177,6 +178,18 @@ namespace PhotoSorter
             l.AutoSize = false;
             l.Location = new Point(x, y);
             l.Size = new Size(w, 20);
+            l.TextAlign = ContentAlignment.MiddleLeft;
+            return l;
+        }
+
+        static Label SectionLabel(string text, int x, int y, int w)
+        {
+            Label l = new Label();
+            l.Text = text;
+            l.Location = new Point(x, y);
+            l.Size = new Size(w, 20);
+            l.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
+            l.ForeColor = Color.FromArgb(70, 70, 95);
             l.TextAlign = ContentAlignment.MiddleLeft;
             return l;
         }
@@ -239,65 +252,89 @@ namespace PhotoSorter
 
             _tabSort.Controls.Add(gbFolders);
 
-            GroupBox gbOptions = Group("Параметры", 10, 154, 962, 166, AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right);
+            GroupBox gbOptions = Group("Параметры", 10, 154, 962, 172, AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right);
+            _tips = new ToolTip();
+            _tips.AutoPopDelay = 20000;
+            _tips.InitialDelay = 350;
+            _tips.ReshowDelay = 150;
+
+            // --- Что сделать с файлами ---
+            gbOptions.Controls.Add(SectionLabel("Что сделать с файлами:", 14, 24, 175));
 
             _rbMove = new RadioButton();
-            _rbMove.Text = "Переместить (оригиналы переносятся)";
-            _rbMove.Location = new Point(14, 26);
-            _rbMove.Size = new Size(300, 22);
+            _rbMove.Text = "Перенести (оригиналы переедут)";
+            _rbMove.Location = new Point(192, 24);
+            _rbMove.Size = new Size(250, 22);
             _rbMove.Checked = true;
             gbOptions.Controls.Add(_rbMove);
+            _tips.SetToolTip(_rbMove, "Файлы переедут в новые папки. В исходной папке их больше не будет.");
 
             _rbCopy = new RadioButton();
-            _rbCopy.Text = "Копировать (оригиналы остаются на месте)";
-            _rbCopy.Location = new Point(330, 26);
-            _rbCopy.Size = new Size(340, 22);
+            _rbCopy.Text = "Скопировать (оригиналы останутся)";
+            _rbCopy.Location = new Point(452, 24);
+            _rbCopy.Size = new Size(300, 22);
             gbOptions.Controls.Add(_rbCopy);
+            _tips.SetToolTip(_rbCopy, "Файлы будут скопированы в новые папки, а в исходной папке оригиналы останутся.");
+
+            // --- Какие файлы обрабатывать ---
+            gbOptions.Controls.Add(SectionLabel("Какие файлы обрабатывать:", 14, 54, 190));
+
+            _chkRaw = new CheckBox();
+            _chkRaw.Text = "RAW-файлы (ARW, CR2, NEF…)";
+            _chkRaw.Location = new Point(210, 54);
+            _chkRaw.Size = new Size(240, 22);
+            _chkRaw.Checked = true;
+            gbOptions.Controls.Add(_chkRaw);
+            _tips.SetToolTip(_chkRaw, "Файлы фотоаппарата в формате RAW (.ARW, .CR2, .NEF и др.). Если снять галочку — они останутся в исходной папке.");
+
+            _chkVideo = new CheckBox();
+            _chkVideo.Text = "Видео (MP4, MOV, AVI…)";
+            _chkVideo.Location = new Point(456, 54);
+            _chkVideo.Size = new Size(210, 22);
+            _chkVideo.Checked = true;
+            gbOptions.Controls.Add(_chkVideo);
+            _tips.SetToolTip(_chkVideo, "Видеофайлы раскладываются по датам так же, как фото. Если снять галочку — видео останется на месте, его не тронут.");
+
+            Label lblAlways = new Label();
+            lblAlways.Text = "картинки JPG, PNG, TIFF обрабатываются всегда";
+            lblAlways.Location = new Point(676, 56);
+            lblAlways.Size = new Size(280, 20);
+            lblAlways.ForeColor = Color.Gray;
+            lblAlways.AutoEllipsis = true;
+            gbOptions.Controls.Add(lblAlways);
+
+            // --- Куда складывать особые файлы ---
+            gbOptions.Controls.Add(SectionLabel("Куда складывать:", 14, 84, 175));
+
+            _chkShotsSeparate = new CheckBox();
+            _chkShotsSeparate.Text = "Скриншоты — в отдельную папку «_Скриншоты»";
+            _chkShotsSeparate.Location = new Point(192, 84);
+            _chkShotsSeparate.Size = new Size(390, 22);
+            gbOptions.Controls.Add(_chkShotsSeparate);
+            _tips.SetToolTip(_chkShotsSeparate, "Скриншоты не будут раскладываться по датам, а соберутся в отдельной папке «_Скриншоты» внутри папки результата.");
+
+            _chkNoDate = new CheckBox();
+            _chkNoDate.Text = "Снимки без даты — в папку «_Без даты»";
+            _chkNoDate.Location = new Point(590, 84);
+            _chkNoDate.Size = new Size(330, 22);
+            gbOptions.Controls.Add(_chkNoDate);
+            _tips.SetToolTip(_chkNoDate, "Если у файла не удалось определить ни дату съёмки, ни дату файла, он попадёт в папку «_Без даты» вместо папок по датам.");
+
+            // --- Имена файлов ---
+            gbOptions.Controls.Add(SectionLabel("Имена файлов:", 14, 114, 120));
 
             _chkRename = new CheckBox();
-            _chkRename.Text = "Переименовать файлы";
-            _chkRename.Location = new Point(14, 54);
-            _chkRename.Size = new Size(200, 22);
+            _chkRename.Text = "Переименовывать:";
+            _chkRename.Location = new Point(140, 114);
+            _chkRename.Size = new Size(170, 22);
             _chkRename.Checked = true;
             _chkRename.CheckedChanged += delegate { ApplyMaskEnabled(); };
             gbOptions.Controls.Add(_chkRename);
-
-            _chkRaw = new CheckBox();
-            _chkRaw.Text = "включать RAW";
-            _chkRaw.Location = new Point(14, 82);
-            _chkRaw.Size = new Size(130, 22);
-            _chkRaw.Checked = true;
-            gbOptions.Controls.Add(_chkRaw);
-
-            _chkVideo = new CheckBox();
-            _chkVideo.Text = "включать видео";
-            _chkVideo.Location = new Point(146, 82);
-            _chkVideo.Size = new Size(130, 22);
-            _chkVideo.Checked = true;
-            gbOptions.Controls.Add(_chkVideo);
-
-            _chkNoDate = new CheckBox();
-            _chkNoDate.Text = "файлы без даты — в отдельную папку";
-            _chkNoDate.Location = new Point(290, 82);
-            _chkNoDate.Size = new Size(250, 22);
-            gbOptions.Controls.Add(_chkNoDate);
-
-            _chkShotsSeparate = new CheckBox();
-            _chkShotsSeparate.Text = "скриншоты — в папку «_Скриншоты»";
-            _chkShotsSeparate.Location = new Point(560, 82);
-            _chkShotsSeparate.Size = new Size(320, 22);
-            gbOptions.Controls.Add(_chkShotsSeparate);
-
-            Label lblMask = new Label();
-            lblMask.Text = "Маска имени:";
-            lblMask.Location = new Point(14, 112);
-            lblMask.Size = new Size(88, 20);
-            lblMask.TextAlign = ContentAlignment.MiddleLeft;
-            gbOptions.Controls.Add(lblMask);
+            _tips.SetToolTip(_chkRename, "Добавлять к имени файла дату и время съёмки по маске справа. Если снять галочку — имена файлов останутся прежними.");
 
             _cmbMask = new ComboBox();
-            _cmbMask.Location = new Point(104, 109);
-            _cmbMask.Size = new Size(392, 24);
+            _cmbMask.Location = new Point(315, 113);
+            _cmbMask.Size = new Size(330, 24);
             _cmbMask.DropDownStyle = ComboBoxStyle.DropDown;
             _cmbMask.Font = new Font("Consolas", 9.5f);
             _cmbMask.Items.AddRange(new object[]
@@ -314,26 +351,27 @@ namespace PhotoSorter
             _cmbMask.TextChanged += delegate { UpdateMaskPreview(); };
             gbOptions.Controls.Add(_cmbMask);
             _cmbMask.Text = SortEngine.DefaultMask;
+            _tips.SetToolTip(_cmbMask, "Шаблон имени. {name} — исходное имя, {date} — дата (2021-07-27), {time} — время (18-25-40). Можно выбрать готовый вариант или вписать свой текст.");
 
             _lblMaskPreview = new Label();
-            _lblMaskPreview.Location = new Point(506, 112);
-            _lblMaskPreview.Size = new Size(440, 20);
+            _lblMaskPreview.Location = new Point(652, 116);
+            _lblMaskPreview.Size = new Size(294, 20);
             _lblMaskPreview.ForeColor = Color.FromArgb(70, 70, 70);
             _lblMaskPreview.AutoEllipsis = true;
             _lblMaskPreview.TextAlign = ContentAlignment.MiddleLeft;
             gbOptions.Controls.Add(_lblMaskPreview);
 
             _lblMaskHint = new Label();
-            _lblMaskHint.Location = new Point(104, 136);
-            _lblMaskHint.Size = new Size(842, 20);
+            _lblMaskHint.Location = new Point(140, 142);
+            _lblMaskHint.Size = new Size(806, 20);
             _lblMaskHint.ForeColor = Color.Gray;
             _lblMaskHint.AutoEllipsis = true;
-            _lblMaskHint.Text = "Теги: {name} — исходное имя, {date} — 2021-07-27, {time} — 18-25-40, а также {year} {month} {day} {hour} {minute} {second}; можно добавлять свой текст";
+            _lblMaskHint.Text = "Теги: {name} — имя, {date} — дата, {time} — время; ещё {year} {month} {day} {hour} {minute} {second}. Можно добавить свой текст.";
             gbOptions.Controls.Add(_lblMaskHint);
 
             _tabSort.Controls.Add(gbOptions);
 
-            GroupBox gbWork = Group("Ход работы", 10, 328, 962, 290, AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right);
+            GroupBox gbWork = Group("Ход работы", 10, 330, 962, 288, AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right);
 
             _btnStart = new Button();
             _btnStart.Text = "Разложить фото";
