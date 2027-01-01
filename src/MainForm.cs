@@ -29,6 +29,7 @@ namespace PhotoSorter
         CheckBox _chkRename;
         CheckBox _chkRaw;
         CheckBox _chkVideo;
+        CheckBox _chkVideoSeparate;
         CheckBox _chkNoDate;
         ComboBox _cmbMask;
         Label _lblMaskPreview;
@@ -124,6 +125,7 @@ namespace PhotoSorter
 
             CheckNearChanged(null, null);
             ApplyMaskEnabled();
+            UpdateVideoOptionState();
             ShotNearChanged(null, null);
             RefreshReports();
         }
@@ -161,7 +163,7 @@ namespace PhotoSorter
             _statusText = new ToolStripStatusLabel("Готово");
             _statusText.Spring = true;
             _statusText.TextAlign = ContentAlignment.MiddleLeft;
-            _statusVersion = new ToolStripStatusLabel("v2.1");
+            _statusVersion = new ToolStripStatusLabel("v2.2");
             _statusVersion.ForeColor = Color.Gray;
             _status.Items.Add(_statusText);
             _status.Items.Add(_statusVersion);
@@ -265,27 +267,35 @@ namespace PhotoSorter
             _chkRaw = new CheckBox();
             _chkRaw.Text = "включать RAW";
             _chkRaw.Location = new Point(14, 82);
-            _chkRaw.Size = new Size(150, 22);
+            _chkRaw.Size = new Size(130, 22);
             _chkRaw.Checked = true;
             gbOptions.Controls.Add(_chkRaw);
 
             _chkVideo = new CheckBox();
             _chkVideo.Text = "включать видео";
-            _chkVideo.Location = new Point(170, 82);
-            _chkVideo.Size = new Size(160, 22);
+            _chkVideo.Location = new Point(146, 82);
+            _chkVideo.Size = new Size(130, 22);
             _chkVideo.Checked = true;
+            _chkVideo.CheckedChanged += delegate { UpdateVideoOptionState(); };
             gbOptions.Controls.Add(_chkVideo);
 
+            _chkVideoSeparate = new CheckBox();
+            _chkVideoSeparate.Text = "видео — в папку «_Видео»";
+            _chkVideoSeparate.Location = new Point(280, 82);
+            _chkVideoSeparate.Size = new Size(180, 22);
+            _chkVideoSeparate.Checked = false;
+            gbOptions.Controls.Add(_chkVideoSeparate);
+
             _chkNoDate = new CheckBox();
-            _chkNoDate.Text = "файлы без даты — в отдельную папку";
-            _chkNoDate.Location = new Point(330, 82);
-            _chkNoDate.Size = new Size(300, 22);
+            _chkNoDate.Text = "без даты — в отдельную папку";
+            _chkNoDate.Location = new Point(462, 82);
+            _chkNoDate.Size = new Size(216, 22);
             gbOptions.Controls.Add(_chkNoDate);
 
             _chkShotsSeparate = new CheckBox();
-            _chkShotsSeparate.Text = "скриншоты — в папку «_Скриншоты»";
-            _chkShotsSeparate.Location = new Point(640, 82);
-            _chkShotsSeparate.Size = new Size(310, 22);
+            _chkShotsSeparate.Text = "скриншоты — в «_Скриншоты»";
+            _chkShotsSeparate.Location = new Point(680, 82);
+            _chkShotsSeparate.Size = new Size(236, 22);
             gbOptions.Controls.Add(_chkShotsSeparate);
 
             Label lblMask = new Label();
@@ -825,6 +835,12 @@ namespace PhotoSorter
             UpdateMaskPreview();
         }
 
+        void UpdateVideoOptionState()
+        {
+            if (_chkVideoSeparate == null || _chkVideo == null) return;
+            _chkVideoSeparate.Enabled = _chkVideo.Checked && !_busy;
+        }
+
         void UpdateMaskPreview()
         {
             if (_lblMaskPreview == null || _cmbMask == null) return;
@@ -872,6 +888,7 @@ namespace PhotoSorter
             _chkRename.Enabled = !busy;
             _chkRaw.Enabled = !busy;
             _chkVideo.Enabled = !busy;
+            if (_chkVideoSeparate != null) _chkVideoSeparate.Enabled = !busy && _chkVideo.Checked;
             _chkNoDate.Enabled = !busy;
             if (_cmbMask != null) _cmbMask.Enabled = !busy && _chkRename.Checked;
             if (!busy) ApplyMaskEnabled();
@@ -929,6 +946,7 @@ namespace PhotoSorter
             opt.NameMask = _cmbMask.Text.Trim();
             opt.IncludeRaw = _chkRaw.Checked;
             opt.IncludeVideo = _chkVideo.Checked;
+            opt.SeparateVideo = _chkVideo.Checked && _chkVideoSeparate.Checked;
             opt.SeparateNoDate = _chkNoDate.Checked;
             opt.SeparateScreenshots = _chkShotsSeparate.Checked;
             opt.CheckArchive = true;
@@ -1720,6 +1738,7 @@ namespace PhotoSorter
                 if (map.TryGetValue("nameMask", out v) && v.Length > 0) _cmbMask.Text = v;
                 if (map.TryGetValue("raw", out v)) _chkRaw.Checked = v == "1";
                 if (map.TryGetValue("video", out v)) _chkVideo.Checked = v == "1";
+                if (map.TryGetValue("videoSep", out v)) _chkVideoSeparate.Checked = v == "1";
                 if (map.TryGetValue("nodate", out v)) _chkNoDate.Checked = v == "1";
                 if (map.TryGetValue("shotsInSort", out v)) _chkShotsSeparate.Checked = v == "1";
                 if (map.TryGetValue("shotNear", out v)) _chkShotNear.Checked = v == "1";
@@ -1753,6 +1772,7 @@ namespace PhotoSorter
                 lines.Add("nameMask=" + _cmbMask.Text.Trim());
                 lines.Add("raw=" + (_chkRaw.Checked ? "1" : "0"));
                 lines.Add("video=" + (_chkVideo.Checked ? "1" : "0"));
+                lines.Add("videoSep=" + (_chkVideoSeparate.Checked ? "1" : "0"));
                 lines.Add("nodate=" + (_chkNoDate.Checked ? "1" : "0"));
                 lines.Add("shotsInSort=" + (_chkShotsSeparate.Checked ? "1" : "0"));
                 lines.Add("shotPath=" + _txtShotPath.Text.Trim());
