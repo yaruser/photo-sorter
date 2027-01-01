@@ -5,9 +5,9 @@
 убирает пустые папки и **выносит скриншоты в отдельную папку**.
 
 Один исполняемый файл на WinForms, без установки и внешних зависимостей:
-использует встроенный в Windows .NET Framework 4.8. Текущая версия — **2.4**.
+использует встроенный в Windows .NET Framework 4.8. Текущая версия — **2.5.0**.
 
-**[Скачать готовый PhotoSorter.exe](https://github.com/yaruser/photo-sorter/releases/latest)**
+**[Скачать готовый PhotoSorter_v2.5.0.exe](https://github.com/yaruser/photo-sorter/releases/latest)**
 
 ![Вкладка «Сортировка»](docs/screenshot-sort.png)
 
@@ -51,7 +51,7 @@
 Никаких SDK и пакетов:
 
 ```powershell
-.\build.ps1          # соберёт PhotoSorter.exe рядом со скриптом
+.\build.ps1          # соберёт PhotoSorter_v2.5.0.exe рядом со скриптом (версия берётся из src\Program.cs)
 ```
 
 Иконка приложения генерируется скриптом `make-icon.ps1` (рисует `app.ico`

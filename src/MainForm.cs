@@ -114,7 +114,7 @@ namespace PhotoSorter
             this.ClientSize = new Size(1000, 700);
             this.MinimumSize = new Size(940, 640);
             this.StartPosition = FormStartPosition.CenterScreen;
-            this.Text = "Сортировка фотографий";
+            this.Text = "Сортировка фотографий — v2.5.0";
 
             BuildUi();
             LoadSettings();
@@ -162,7 +162,7 @@ namespace PhotoSorter
             _statusText = new ToolStripStatusLabel("Готово");
             _statusText.Spring = true;
             _statusText.TextAlign = ContentAlignment.MiddleLeft;
-            _statusVersion = new ToolStripStatusLabel("v2.4");
+            _statusVersion = new ToolStripStatusLabel("v2.5.0");
             _statusVersion.ForeColor = Color.Gray;
             _status.Items.Add(_statusText);
             _status.Items.Add(_statusVersion);

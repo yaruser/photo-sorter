@@ -10,7 +10,16 @@ if (-not (Test-Path -LiteralPath $csc)) { throw "Не найден компил�
 $sources = @(Get-ChildItem -LiteralPath (Join-Path $root 'src') -Filter *.cs | Sort-Object Name | ForEach-Object { $_.FullName })
 if ($sources.Count -eq 0) { throw 'Нет исходников в src' }
 
-$out = Join-Path $root 'PhotoSorter.exe'
+# версия берётся из src\Program.cs — имя exe всегда содержит версию: PhotoSorter_v2.5.0.exe
+$version = '0.0.0'
+$program = Join-Path $root 'src\Program.cs'
+if (Test-Path -LiteralPath $program) {
+    $text = [System.IO.File]::ReadAllText($program)
+    $m = [regex]::Match($text, 'AssemblyVersion\("(\d+\.\d+\.\d+)')
+    if ($m.Success) { $version = $m.Groups[1].Value }
+}
+
+$out = Join-Path $root ("PhotoSorter_v{0}.exe" -f $version)
 $icon = Join-Path $root 'app.ico'
 
 $refs = @(
