@@ -46,17 +46,23 @@ namespace PhotoSorter
             public List<string> Children = new List<string>();
         }
 
-        List<DirNode> Walk(string root, int[] progressCount)
+        List<DirNode> Walk(string root, int[] progressCount, IProgress<ProgressInfo> progress)
         {
             List<DirNode> nodes = new List<DirNode>();
             Dictionary<string, DirNode> byPath = new Dictionary<string, DirNode>(StringComparer.OrdinalIgnoreCase);
             Queue<string> queue = new Queue<string>();
             queue.Enqueue(root);
             int guard = 0;
+            DateTime lastReport = DateTime.MinValue;
             while (queue.Count > 0 && guard < 500000)
             {
                 guard++;
                 string cur = queue.Dequeue();
+                if (progress != null && (DateTime.UtcNow - lastReport).TotalMilliseconds >= 150)
+                {
+                    lastReport = DateTime.UtcNow;
+                    progress.Report(new ProgressInfo { Percent = -1, Status = "Поиск пустых папок: просмотрено папок " + nodes.Count });
+                }
                 string[] files;
                 try { files = Directory.GetFiles(PathUtil.Long(cur)); } catch { files = new string[0]; }
                 string[] subs;
@@ -97,8 +103,13 @@ namespace PhotoSorter
 
         public EmptyScanResult Scan(string root)
         {
+            return Scan(root, null);
+        }
+
+        public EmptyScanResult Scan(string root, IProgress<ProgressInfo> progress)
+        {
             EmptyScanResult result = new EmptyScanResult();
-            List<DirNode> nodes = Walk(root, null);
+            List<DirNode> nodes = Walk(root, null, progress);
             Dictionary<string, DirNode> byPath = new Dictionary<string, DirNode>(StringComparer.OrdinalIgnoreCase);
             foreach (DirNode n in nodes) byPath[n.Path] = n;
             result.Scanned = Math.Max(0, nodes.Count - 1);
@@ -116,6 +127,7 @@ namespace PhotoSorter
                 if (ok) willRemove.Add(n.Path);
             }
             result.Empty = willRemove.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
+            if (progress != null) progress.Report(new ProgressInfo { Percent = 100, Status = "Поиск завершён: пустых папок " + result.Empty.Count });
             return result;
         }
 
@@ -125,18 +137,24 @@ namespace PhotoSorter
             result.Root = root;
             result.Started = DateTime.Now;
 
-            if (progress != null) progress.Report(new ProgressInfo { Percent = 2, Status = "Поиск пустых папок..." });
-            List<DirNode> nodes = Walk(root, null);
+            if (progress != null) progress.Report(new ProgressInfo { Percent = -1, Status = "Поиск пустых папок..." });
+            List<DirNode> nodes = Walk(root, null, progress);
             result.Scanned = Math.Max(0, nodes.Count - 1);
+            if (progress != null) progress.Report(new ProgressInfo { Percent = 5, Status = "Удаление пустых папок: 0 из " + Math.Max(0, nodes.Count - 1) });
 
             List<DirNode> sorted = nodes.OrderByDescending(n => n.Path.Length).ToList();
             int i = 0;
+            DateTime lastReport = DateTime.MinValue;
             foreach (DirNode n in sorted)
             {
                 if (CancelRequested) { result.Cancelled = true; break; }
                 i++;
-                if (i % 50 == 0 && progress != null)
-                    progress.Report(new ProgressInfo { Percent = 10 + (int)(60.0 * i / Math.Max(1, sorted.Count)), Status = "Удаление: " + result.Removed.Count });
+                if (progress != null && ((DateTime.UtcNow - lastReport).TotalMilliseconds >= 120 || i == sorted.Count))
+                {
+                    lastReport = DateTime.UtcNow;
+                    progress.Report(new ProgressInfo { Percent = 5 + 85.0 * i / Math.Max(1, sorted.Count),
+                        Status = "Удаление пустых папок: " + i + " из " + sorted.Count + " · удалено: " + result.Removed.Count });
+                }
 
                 string name = Path.GetFileName(n.Path);
                 if (IsServiceName(name)) continue;
@@ -155,7 +173,7 @@ namespace PhotoSorter
                 }
             }
 
-            if (progress != null) progress.Report(new ProgressInfo { Percent = 75, Status = "Проверка..." });
+            if (progress != null) progress.Report(new ProgressInfo { Percent = 95, Status = "Проверка результата..." });
             foreach (string p in result.Removed)
             {
                 try { if (Directory.Exists(PathUtil.Long(p))) result.NotDeleted.Add(p); }
@@ -164,6 +182,7 @@ namespace PhotoSorter
             result.StillEmpty = Scan(root).Empty;
 
             result.Finished = DateTime.Now;
+            if (progress != null) progress.Report(new ProgressInfo { Percent = 100, Status = "Готово" });
             return result;
         }
     }

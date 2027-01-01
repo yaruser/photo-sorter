@@ -44,7 +44,7 @@ namespace PhotoSorter
 
     public class ProgressInfo
     {
-        public int Percent;
+        public double Percent;
         public string Status = "";
         public string LogLine;
         public bool IsError;

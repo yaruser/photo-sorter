@@ -101,13 +101,22 @@ namespace PhotoSorter
         readonly Dictionary<string, string> _hashCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         readonly IProgress<ProgressInfo> _progress;
         readonly SortResult _result = new SortResult();
-        int _lastPercent = -1;
+        double _lastPercent = -2;
+        DateTime _lastReportTime = DateTime.MinValue;
 
         public volatile bool CancelRequested;
 
         public SortEngine(IProgress<ProgressInfo> progress)
         {
             _progress = progress;
+        }
+
+        public static string FormatSize(long bytes)
+        {
+            if (bytes >= 1024L * 1024 * 1024) return (bytes / (1024.0 * 1024 * 1024)).ToString("0.##", CultureInfo.InvariantCulture) + " ГБ";
+            if (bytes >= 1024L * 1024) return (bytes / (1024.0 * 1024)).ToString("0.#", CultureInfo.InvariantCulture) + " МБ";
+            if (bytes >= 1024) return (bytes / 1024.0).ToString("0", CultureInfo.InvariantCulture) + " КБ";
+            return bytes + " Б";
         }
 
         public static FileKind ClassifyExtension(string ext)
@@ -124,18 +133,25 @@ namespace PhotoSorter
             return Array.IndexOf(SkipNames, name) >= 0;
         }
 
-        void Report(int percent, string status)
+        // Сообщение о прогрессе. Percent < 0 — «бегущая» шкала (этап без известного объёма).
+        // Чтобы интерфейс не захлёбывался, обновляем не чаще раза в 150 мс,
+        // если процент не изменился заметно.
+        void Report(double percent, string status)
         {
-            if (percent == _lastPercent) return;
+            DateTime now = DateTime.UtcNow;
+            bool changed = Math.Abs(percent - _lastPercent) >= 0.05;
+            bool timeDue = (now - _lastReportTime).TotalMilliseconds >= 150;
+            if (!changed && !timeDue) return;
             _lastPercent = percent;
+            _lastReportTime = now;
             if (_progress == null) return;
-            _progress.Report(new ProgressInfo { Percent = Math.Max(0, Math.Min(100, percent)), Status = status });
+            _progress.Report(new ProgressInfo { Percent = Math.Max(-1, Math.Min(100, percent)), Status = status });
         }
 
         void Log(string line, bool isError = false)
         {
             if (_progress == null) return;
-            _progress.Report(new ProgressInfo { Percent = _lastPercent, Status = "", LogLine = line, IsError = isError });
+            _progress.Report(new ProgressInfo { Percent = Math.Max(0, _lastPercent), Status = "", LogLine = line, IsError = isError });
         }
 
         public SortResult Run(SortOptions opt)
@@ -144,31 +160,33 @@ namespace PhotoSorter
             _result.Source = opt.Source;
             _result.Destination = opt.Destination;
 
-            Report(1, "Поиск файлов...");
+            Report(-1, "Поиск файлов...");
             List<MediaFile> files = ScanFiles(opt.Source, opt.Destination);
             _result.Total = files.Count;
 
             if (files.Count == 0)
             {
                 _result.Finished = DateTime.Now;
+                Report(100, "Файлов для обработки не найдено");
                 return _result;
             }
 
-            Report(5, "Чтение даты снимка...");
+            Report(5, "Шаг 1 из 4: чтение даты снимка (0 из " + files.Count + ")");
             ResolveDates(files);
 
-            Report(35, "Поиск дубликатов...");
+            Report(35, "Шаг 2 из 4: поиск дубликатов (SHA-256)");
             ComputeHashes(files);
 
-            Report(55, "Построение плана...");
+            Report(55, "Шаг 3 из 4: построение плана");
             List<PlanItem> plan = BuildPlan(files, opt);
             _result.Items = plan;
 
-            Report(65, "Раскладка файлов...");
+            Report(65, "Шаг 4 из 4: раскладка файлов");
             Execute(plan, opt);
 
             _result.Finished = DateTime.Now;
             BuildStats(plan);
+            if (!CancelRequested) Report(100, "Готово");
             return _result;
         }
 
@@ -179,6 +197,7 @@ namespace PhotoSorter
             List<MediaFile> result = new List<MediaFile>();
             Queue<string> queue = new Queue<string>();
             queue.Enqueue(root);
+            int dirsSeen = 0;
             bool excludeDest = !string.IsNullOrEmpty(destRoot)
                 && destRoot.Length > root.Length + 1
                 && PathUtil.IsUnder(destRoot, root);
@@ -187,6 +206,9 @@ namespace PhotoSorter
             {
                 if (CancelRequested) break;
                 string cur = queue.Dequeue();
+                dirsSeen++;
+                if (dirsSeen % 25 == 0)
+                    Report(-1, "Поиск файлов: найдено " + result.Count + " · просмотрено папок " + dirsSeen);
                 string[] dirs = TryGetDirectories(cur);
                 foreach (string f in TryGetFiles(cur))
                 {
@@ -241,7 +263,7 @@ namespace PhotoSorter
             {
                 i++;
                 if (CancelRequested) return;
-                if (i % 10 == 0) Report(5 + (int)(28.0 * i / n), "Дата снимка: " + i + " из " + n);
+                Report(5 + 28.0 * i / n, "Шаг 1 из 4 · определение даты: " + i + " из " + n);
                 if (f.Kind == FileKind.Other) continue;
                 DateTime dt;
                 if (f.Kind == FileKind.Photo)
@@ -287,7 +309,7 @@ namespace PhotoSorter
             {
                 if (f.HasDate || f.Kind == FileKind.Other) continue;
                 i++;
-                if (i % 10 == 0) Report(5 + (int)(28.0 * i / n), "Дата: " + i);
+                Report(33 + 2.0 * i / Math.Max(1, n), "Шаг 1 из 4 · свойства файлов: " + i);
                 DateTime dt;
                 if (Exif.TryShellDate(f.FullPath, out dt)) { SetDate(f, dt, "Свойства файла"); continue; }
                 if (Exif.TryFileDate(f.FullPath, out dt)) { SetDate(f, dt, "Файл"); }
@@ -309,14 +331,19 @@ namespace PhotoSorter
             List<MediaFile> real = files.Where(x => x.Kind != FileKind.Other).ToList();
             var groups = real.GroupBy(x => x.Size).Where(g => g.Count() > 1).ToList();
             int total = groups.Sum(g => g.Count());
+            long totalBytes = 0;
+            foreach (var g in groups) foreach (MediaFile f in g) totalBytes += f.Size;
             int done = 0;
+            long doneBytes = 0;
             foreach (var g in groups)
             {
                 foreach (MediaFile f in g)
                 {
                     if (CancelRequested) return;
                     done++;
-                    if (done % 5 == 0) Report(35 + (int)(20.0 * done / Math.Max(1, total)), "Хэш: " + done + " из " + total);
+                    doneBytes += f.Size;
+                    Report(35 + 20.0 * doneBytes / Math.Max(1, totalBytes),
+                        "Шаг 2 из 4 · SHA-256: " + done + " из " + total + " · " + FormatSize(doneBytes) + " из " + FormatSize(totalBytes));
                     try { f.Hash = GetHash(f.FullPath); }
                     catch { f.Hash = null; }
                 }
@@ -356,7 +383,7 @@ namespace PhotoSorter
             {
                 i++;
                 if (CancelRequested) break;
-                if (i % 25 == 0) Report(55 + (int)(10.0 * i / ordered.Count), "План: " + i + " из " + ordered.Count);
+                if (i % 25 == 0) Report(55 + 10.0 * i / ordered.Count, "Шаг 3 из 4 · план: " + i + " из " + ordered.Count);
 
                 PlanItem item = new PlanItem();
                 item.File = f;
@@ -536,7 +563,7 @@ namespace PhotoSorter
             {
                 if (CancelRequested) { _result.Cancelled = true; break; }
                 done++;
-                Report(65 + (int)(33.0 * done / Math.Max(1, work.Count)), "Раскладка: " + done + " из " + work.Count);
+                Report(65 + 33.0 * done / Math.Max(1, work.Count), "Шаг 4 из 4 · раскладка: " + done + " из " + work.Count);
                 try
                 {
                     PathUtil.EnsureDir(Path.GetDirectoryName(item.Target));
@@ -550,7 +577,7 @@ namespace PhotoSorter
                     Log("ОШИБКА: " + item.File.Name + " — " + ex.Message, true);
                 }
             }
-            Report(99, "Готово");
+            Report(100, "Готово");
         }
 
         static void MoveCopy(string source, string target, bool copy)

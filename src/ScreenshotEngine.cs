@@ -180,10 +180,18 @@ namespace PhotoSorter
             List<string> files = new List<string>();
             Queue<string> queue = new Queue<string>();
             queue.Enqueue(root);
+            int dirsSeen = 0;
+            DateTime last = DateTime.MinValue;
             while (queue.Count > 0)
             {
                 if (CancelRequested) { result.Cancelled = true; break; }
                 string cur = queue.Dequeue();
+                dirsSeen++;
+                if (progress != null && (DateTime.UtcNow - last).TotalMilliseconds >= 150)
+                {
+                    last = DateTime.UtcNow;
+                    progress.Report(new ProgressInfo { Percent = -1, Status = "Поиск файлов: найдено " + files.Count + " · просмотрено папок " + dirsSeen });
+                }
                 try
                 {
                     foreach (string d in Directory.GetDirectories(cur))
@@ -210,15 +218,22 @@ namespace PhotoSorter
 
             result.Scanned = files.Count;
             int i = 0;
+            last = DateTime.MinValue;
             foreach (string f in files)
             {
                 i++;
                 if (CancelRequested) { result.Cancelled = true; break; }
-                if (progress != null && (i % 5 == 0 || i == files.Count))
-                    progress.Report(new ProgressInfo { Percent = (int)(100.0 * i / Math.Max(1, files.Count)), Status = "Проверка снимков: " + i + " из " + files.Count });
+                if (progress != null && ((DateTime.UtcNow - last).TotalMilliseconds >= 120 || i == files.Count))
+                {
+                    last = DateTime.UtcNow;
+                    progress.Report(new ProgressInfo { Percent = 100.0 * i / Math.Max(1, files.Count),
+                        Status = "Проверка снимков: " + i + " из " + files.Count + " · найдено скриншотов: " + result.Found.Count });
+                }
                 ScreenshotItem item;
                 if (LooksLikeScreenshot(f, out item)) result.Found.Add(item);
             }
+            if (progress != null && files.Count == 0)
+                progress.Report(new ProgressInfo { Percent = 100, Status = "Изображений для проверки не найдено" });
             return result;
         }
 
@@ -247,12 +262,16 @@ namespace PhotoSorter
             res.Total = items.Count;
 
             int i = 0;
+            DateTime last = DateTime.MinValue;
             foreach (ScreenshotItem it in items)
             {
                 i++;
                 if (CancelRequested) { res.Cancelled = true; break; }
-                if (progress != null)
-                    progress.Report(new ProgressInfo { Percent = (int)(100.0 * i / Math.Max(1, items.Count)), Status = "Перенос скриншотов: " + i + " из " + items.Count });
+                if (progress != null && ((DateTime.UtcNow - last).TotalMilliseconds >= 120 || i == items.Count))
+                {
+                    last = DateTime.UtcNow;
+                    progress.Report(new ProgressInfo { Percent = 100.0 * i / Math.Max(1, items.Count), Status = (copy ? "Копирование: " : "Перенос: ") + i + " из " + items.Count });
+                }
                 try
                 {
                     string folder = dest;

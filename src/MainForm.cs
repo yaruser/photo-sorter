@@ -41,6 +41,7 @@ namespace PhotoSorter
         Label _lblSummary;
         ProgressBar _progress;
         Label _lblStatus;
+        Label _lblProgress;
         RichTextBox _txtLog;
 
         // --- вкладка «Отчёты» ---
@@ -63,6 +64,8 @@ namespace PhotoSorter
         Button _btnEmptyReport;
         Label _lblEmptyCount;
         ListBox _lbEmpty;
+        ProgressBar _emptyProgress;
+        Label _lblEmptyProgress;
 
         // --- вкладка «Скриншоты» ---
         TabPage _tabShots;
@@ -80,6 +83,8 @@ namespace PhotoSorter
         Label _lblShotCount;
         CheckedListBox _clbShots;
         CheckBox _chkShotsSeparate;
+        ProgressBar _shotProgress;
+        Label _lblShotProgress;
         ScreenshotEngine _shotEngine;
         List<ScreenshotItem> _shotItems = new List<ScreenshotItem>();
         string _lastShotReport = "";
@@ -91,6 +96,9 @@ namespace PhotoSorter
         SortEngine _engine;
         EmptyEngine _emptyEngine;
         bool _busy;
+        DateTime _sortStart = DateTime.Now;
+        DateTime _emptyStart = DateTime.Now;
+        DateTime _shotStart = DateTime.Now;
         string _lastDestination = "";
         string _lastReport = "";
         string _lastEmptyReport = "";
@@ -153,7 +161,7 @@ namespace PhotoSorter
             _statusText = new ToolStripStatusLabel("Готово");
             _statusText.Spring = true;
             _statusText.TextAlign = ContentAlignment.MiddleLeft;
-            _statusVersion = new ToolStripStatusLabel("v2.0");
+            _statusVersion = new ToolStripStatusLabel("v2.1");
             _statusVersion.ForeColor = Color.Gray;
             _status.Items.Add(_statusText);
             _status.Items.Add(_statusVersion);
@@ -368,9 +376,19 @@ namespace PhotoSorter
 
             _progress = new ProgressBar();
             _progress.Location = new Point(12, 68);
-            _progress.Size = new Size(934, 16);
+            _progress.Size = new Size(760, 16);
             _progress.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             gbWork.Controls.Add(_progress);
+
+            _lblProgress = new Label();
+            _lblProgress.Location = new Point(780, 66);
+            _lblProgress.Size = new Size(166, 20);
+            _lblProgress.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            _lblProgress.TextAlign = ContentAlignment.MiddleRight;
+            _lblProgress.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
+            _lblProgress.ForeColor = Color.FromArgb(40, 90, 60);
+            _lblProgress.Text = "";
+            gbWork.Controls.Add(_lblProgress);
 
             _lblStatus = new Label();
             _lblStatus.Location = new Point(12, 88);
@@ -557,9 +575,25 @@ namespace PhotoSorter
             _lblEmptyCount.Text = "Укажите папку и нажмите «Найти пустые».";
             _tabEmpty.Controls.Add(_lblEmptyCount);
 
+            _emptyProgress = new ProgressBar();
+            _emptyProgress.Location = new Point(10, 136);
+            _emptyProgress.Size = new Size(760, 16);
+            _emptyProgress.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            _tabEmpty.Controls.Add(_emptyProgress);
+
+            _lblEmptyProgress = new Label();
+            _lblEmptyProgress.Location = new Point(780, 134);
+            _lblEmptyProgress.Size = new Size(184, 20);
+            _lblEmptyProgress.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            _lblEmptyProgress.TextAlign = ContentAlignment.MiddleRight;
+            _lblEmptyProgress.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
+            _lblEmptyProgress.ForeColor = Color.FromArgb(40, 90, 60);
+            _lblEmptyProgress.Text = "";
+            _tabEmpty.Controls.Add(_lblEmptyProgress);
+
             _lbEmpty = new ListBox();
-            _lbEmpty.Location = new Point(10, 136);
-            _lbEmpty.Size = new Size(954, 394);
+            _lbEmpty.Location = new Point(10, 162);
+            _lbEmpty.Size = new Size(954, 368);
             _lbEmpty.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             _lbEmpty.HorizontalScrollbar = true;
             _lbEmpty.Font = new Font("Consolas", 8.5f);
@@ -666,9 +700,25 @@ namespace PhotoSorter
             _chkShotByMonth.Size = new Size(430, 22);
             _tabShots.Controls.Add(_chkShotByMonth);
 
+            _shotProgress = new ProgressBar();
+            _shotProgress.Location = new Point(10, 206);
+            _shotProgress.Size = new Size(760, 16);
+            _shotProgress.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            _tabShots.Controls.Add(_shotProgress);
+
+            _lblShotProgress = new Label();
+            _lblShotProgress.Location = new Point(780, 204);
+            _lblShotProgress.Size = new Size(184, 20);
+            _lblShotProgress.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            _lblShotProgress.TextAlign = ContentAlignment.MiddleRight;
+            _lblShotProgress.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
+            _lblShotProgress.ForeColor = Color.FromArgb(40, 90, 60);
+            _lblShotProgress.Text = "";
+            _tabShots.Controls.Add(_lblShotProgress);
+
             _clbShots = new CheckedListBox();
-            _clbShots.Location = new Point(10, 206);
-            _clbShots.Size = new Size(954, 300);
+            _clbShots.Location = new Point(10, 232);
+            _clbShots.Size = new Size(954, 274);
             _clbShots.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             _clbShots.CheckOnClick = true;
             _clbShots.HorizontalScrollbar = true;
@@ -837,10 +887,12 @@ namespace PhotoSorter
             }
             if (!busy)
             {
-                _progress.Value = 0;
-                _lblStatus.Text = "Готово.";
+                Cursor = Cursors.Default;
             }
-            Cursor = busy ? Cursors.WaitCursor : Cursors.Default;
+            else
+            {
+                Cursor = Cursors.WaitCursor;
+            }
         }
 
         async void BtnStart_Click(object sender, EventArgs e)
@@ -882,7 +934,11 @@ namespace PhotoSorter
             opt.CheckArchive = true;
 
             SetBusy(true);
+            _sortStart = DateTime.Now;
+            _progress.Style = ProgressBarStyle.Continuous;
             _progress.Value = 0;
+            _lblProgress.Text = "0%";
+            _lblStatus.Text = "Поиск файлов...";
             _txtLog.Clear();
             _lastDestination = dst;
             _btnOpenReport.Enabled = false;
@@ -892,7 +948,7 @@ namespace PhotoSorter
             AppendLog(opt.Copy ? "Режим: копирование" : "Режим: перемещение");
             AppendLog("");
 
-            _engine = new SortEngine(new Progress<ProgressInfo>(OnProgress));
+            _engine = new SortEngine(new Progress<ProgressInfo>(OnSortProgress));
             try
             {
                 SortResult res = await Task.Run(() => _engine.Run(opt));
@@ -911,14 +967,74 @@ namespace PhotoSorter
             }
         }
 
-        void OnProgress(ProgressInfo p)
+        // «осталось ~1:20» по прошедшему времени и проценту
+        static string FormatEta(double elapsedSec, double percent)
         {
-            if (p.Status != null && p.Status.Length > 0) _lblStatus.Text = p.Status;
-            if (p.Percent >= 0 && p.Percent <= 100)
+            if (percent <= 0.5) return "";
+            if (percent >= 99.5) return " · готово";
+            double remain = elapsedSec * (100.0 - percent) / percent;
+            if (double.IsNaN(remain) || double.IsInfinity(remain) || remain < 1 || remain > 24 * 3600) return "";
+            int sec = (int)Math.Round(remain);
+            if (sec < 60) return " · осталось ~" + sec + " с";
+            int m = sec / 60;
+            int s = sec % 60;
+            if (m >= 60) return " · осталось ~" + (m / 60) + " ч " + (m % 60) + " мин";
+            return " · осталось ~" + m + ":" + s.ToString("00");
+        }
+
+        static void ApplyProgress(ProgressBar bar, Label info, DateTime start, ProgressInfo p)
+        {
+            if (bar == null) return;
+            if (p.Percent < 0)
             {
-                if (_progress.Value != p.Percent) _progress.Value = p.Percent;
+                if (bar.Style != ProgressBarStyle.Marquee) bar.Style = ProgressBarStyle.Marquee;
+                if (info != null && info.Text.Length > 12) info.Text = "…";
+                return;
             }
+            if (bar.Style != ProgressBarStyle.Continuous) bar.Style = ProgressBarStyle.Continuous;
+            int v = (int)Math.Round(Math.Max(0, Math.Min(100, p.Percent)));
+            if (bar.Value != v) bar.Value = v;
+            if (info != null)
+            {
+                double elapsed = (DateTime.Now - start).TotalSeconds;
+                info.Text = v + "%" + FormatEta(elapsed, p.Percent);
+            }
+        }
+
+        void OnSortProgress(ProgressInfo p)
+        {
+            if (p.Status != null && p.Status.Length > 0)
+            {
+                _lblStatus.Text = p.Status;
+                _statusText.Text = p.Status;
+            }
+            ApplyProgress(_progress, _lblProgress, _sortStart, p);
             if (p.LogLine != null) AppendLog(p.LogLine, p.IsError);
+        }
+
+        void OnShotProgress(ProgressInfo p)
+        {
+            if (p.Status != null && p.Status.Length > 0)
+            {
+                _lblShotCount.Text = p.Status;
+                _statusText.Text = p.Status;
+            }
+            ApplyProgress(_shotProgress, _lblShotProgress, _shotStart, p);
+        }
+
+        void OnEmptyProgress(ProgressInfo p)
+        {
+            if (p.Status != null && p.Status.Length > 0)
+            {
+                _lblEmptyCount.Text = p.Status;
+                _statusText.Text = p.Status;
+            }
+            ApplyProgress(_emptyProgress, _lblEmptyProgress, _emptyStart, p);
+        }
+
+        void OnStatusProgress(ProgressInfo p)
+        {
+            if (p.Status != null && p.Status.Length > 0) _statusText.Text = p.Status;
         }
 
         void AppendLog(string line, bool isError = false)
@@ -1231,7 +1347,8 @@ namespace PhotoSorter
             try
             {
                 string journal = path;
-                RollbackResult res = await Task.Run(() => RollbackEngine.Run(journal, new Progress<ProgressInfo>(OnProgress)));
+                RollbackResult res = await Task.Run(() => RollbackEngine.Run(journal, new Progress<ProgressInfo>(OnStatusProgress)));
+                _statusText.Text = "Отмена сортировки: возвращено " + res.Restored + ", ошибок " + res.Errors;
                 string text = "Возвращено файлов: " + res.Restored + "\nУдалено копий: " + res.Deleted +
                               "\nПропущено: " + res.Skipped + "\nОшибок: " + res.Errors;
                 if (res.Messages.Count > 0)
@@ -1287,13 +1404,17 @@ namespace PhotoSorter
             }
 
             SetBusy(true);
+            _emptyStart = DateTime.Now;
+            _emptyProgress.Style = ProgressBarStyle.Continuous;
+            _emptyProgress.Value = 0;
+            _lblEmptyProgress.Text = "0%";
             _lbEmpty.Items.Clear();
             _btnDelete.Enabled = false;
-            _lblEmptyCount.Text = "Ищу пустые папки...";
+            _lblEmptyCount.Text = "Поиск пустых папок...";
             try
             {
                 EmptyEngine engine = new EmptyEngine();
-                EmptyScanResult res = await Task.Run(() => engine.Scan(path));
+                EmptyScanResult res = await Task.Run(() => engine.Scan(path, new Progress<ProgressInfo>(OnEmptyProgress)));
                 foreach (string p in res.Empty) _lbEmpty.Items.Add(p);
                 _lblEmptyCount.Text = res.Empty.Count == 0
                     ? "Пустых папок не найдено (просмотрено " + res.Scanned + ")"
@@ -1325,11 +1446,15 @@ namespace PhotoSorter
                 return;
 
             SetBusy(true);
-            _lblEmptyCount.Text = "Удаляю...";
+            _emptyStart = DateTime.Now;
+            _emptyProgress.Style = ProgressBarStyle.Continuous;
+            _emptyProgress.Value = 0;
+            _lblEmptyProgress.Text = "0%";
+            _lblEmptyCount.Text = "Поиск пустых папок...";
             _emptyEngine = new EmptyEngine();
             try
             {
-                EmptyDeleteResult res = await Task.Run(() => _emptyEngine.Delete(path, new Progress<ProgressInfo>(OnProgress)));
+                EmptyDeleteResult res = await Task.Run(() => _emptyEngine.Delete(path, new Progress<ProgressInfo>(OnEmptyProgress)));
                 _lastEmptyResult = res;
 
                 string stamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture);
@@ -1436,15 +1561,19 @@ namespace PhotoSorter
             }
 
             SetBusy(true);
+            _shotStart = DateTime.Now;
+            _shotProgress.Style = ProgressBarStyle.Continuous;
+            _shotProgress.Value = 0;
+            _lblShotProgress.Text = "0%";
             _clbShots.Items.Clear();
             _shotItems = new List<ScreenshotItem>();
             _btnShotMove.Enabled = false;
-            _lblShotCount.Text = "Ищу скриншоты...";
+            _lblShotCount.Text = "Поиск скриншотов...";
             try
             {
                 ScreenshotEngine engine = new ScreenshotEngine();
                 _shotEngine = engine;
-                ScreenshotScanResult res = await Task.Run(() => engine.Scan(path, dest, new Progress<ProgressInfo>(OnProgress)));
+                ScreenshotScanResult res = await Task.Run(() => engine.Scan(path, dest, new Progress<ProgressInfo>(OnShotProgress)));
                 _shotItems = res.Found;
                 foreach (ScreenshotItem it in res.Found)
                     _clbShots.Items.Add(it.Name + "  —  " + it.Reason, true);
@@ -1496,12 +1625,16 @@ namespace PhotoSorter
                 return;
 
             SetBusy(true);
-            _lblShotCount.Text = "Переношу...";
+            _shotStart = DateTime.Now;
+            _shotProgress.Style = ProgressBarStyle.Continuous;
+            _shotProgress.Value = 0;
+            _lblShotProgress.Text = "0%";
+            _lblShotCount.Text = "Перенос скриншотов...";
             try
             {
                 ScreenshotEngine engine = new ScreenshotEngine();
                 _shotEngine = engine;
-                ScreenshotMoveResult res = await Task.Run(() => engine.Move(chosen, path, dest, copy, byMonth, new Progress<ProgressInfo>(OnProgress)));
+                ScreenshotMoveResult res = await Task.Run(() => engine.Move(chosen, path, dest, copy, byMonth, new Progress<ProgressInfo>(OnShotProgress)));
 
                 string reportsDir = GetReportsDir(path);
                 string stamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture);
