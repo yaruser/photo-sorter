@@ -64,6 +64,26 @@ namespace PhotoSorter
         Label _lblEmptyCount;
         ListBox _lbEmpty;
 
+        // --- вкладка «Скриншоты» ---
+        TabPage _tabShots;
+        TextBox _txtShotPath;
+        Button _btnShotBrowse;
+        TextBox _txtShotDest;
+        Button _btnShotDestBrowse;
+        CheckBox _chkShotNear;
+        CheckBox _chkShotCopy;
+        CheckBox _chkShotByMonth;
+        Button _btnShotScan;
+        Button _btnShotMove;
+        Button _btnShotOpenDest;
+        Button _btnShotOpenReport;
+        Label _lblShotCount;
+        CheckedListBox _clbShots;
+        CheckBox _chkShotsSeparate;
+        ScreenshotEngine _shotEngine;
+        List<ScreenshotItem> _shotItems = new List<ScreenshotItem>();
+        string _lastShotReport = "";
+
         StatusStrip _status;
         ToolStripStatusLabel _statusText;
         ToolStripStatusLabel _statusVersion;
@@ -96,6 +116,7 @@ namespace PhotoSorter
 
             CheckNearChanged(null, null);
             ApplyMaskEnabled();
+            ShotNearChanged(null, null);
             RefreshReports();
         }
 
@@ -112,23 +133,27 @@ namespace PhotoSorter
             _tabSort = new TabPage("Сортировка");
             _tabReports = new TabPage("Отчёты");
             _tabEmpty = new TabPage("Пустые папки");
+            _tabShots = new TabPage("Скриншоты");
             _tabs.TabPages.Add(_tabSort);
             _tabs.TabPages.Add(_tabReports);
             _tabs.TabPages.Add(_tabEmpty);
+            _tabs.TabPages.Add(_tabShots);
             _tabs.SelectedIndexChanged += delegate { if (_tabs.SelectedTab == _tabReports) RenderPreview(); };
             _tabSort.Size = new Size(992, 654);
             _tabReports.Size = new Size(992, 654);
             _tabEmpty.Size = new Size(992, 654);
+            _tabShots.Size = new Size(992, 654);
 
             BuildSortTab();
             BuildReportsTab();
             BuildEmptyTab();
+            BuildShotsTab();
 
             _status = new StatusStrip();
             _statusText = new ToolStripStatusLabel("Готово");
             _statusText.Spring = true;
             _statusText.TextAlign = ContentAlignment.MiddleLeft;
-            _statusVersion = new ToolStripStatusLabel("v1.0");
+            _statusVersion = new ToolStripStatusLabel("v2.0");
             _statusVersion.ForeColor = Color.Gray;
             _status.Items.Add(_statusText);
             _status.Items.Add(_statusVersion);
@@ -248,6 +273,12 @@ namespace PhotoSorter
             _chkNoDate.Location = new Point(330, 82);
             _chkNoDate.Size = new Size(300, 22);
             gbOptions.Controls.Add(_chkNoDate);
+
+            _chkShotsSeparate = new CheckBox();
+            _chkShotsSeparate.Text = "скриншоты — в папку «_Скриншоты»";
+            _chkShotsSeparate.Location = new Point(640, 82);
+            _chkShotsSeparate.Size = new Size(310, 22);
+            gbOptions.Controls.Add(_chkShotsSeparate);
 
             Label lblMask = new Label();
             lblMask.Text = "Маска имени:";
@@ -537,6 +568,117 @@ namespace PhotoSorter
             MakeDropTarget(_txtEmptyPath, delegate (string p) { _txtEmptyPath.Text = p; });
         }
 
+        void BuildShotsTab()
+        {
+            _tabShots.BackColor = Color.White;
+
+            GroupBox gbFolders = Group("Папки", 10, 10, 962, 114, AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right);
+
+            gbFolders.Controls.Add(Lbl("Откуда:", 12, 30, 64));
+            _txtShotPath = new TextBox();
+            _txtShotPath.Location = new Point(80, 27);
+            _txtShotPath.Size = new Size(760, 24);
+            _txtShotPath.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            _txtShotPath.TextChanged += delegate { if (_chkShotNear != null && _chkShotNear.Checked) UpdateShotDestFromSource(); };
+            gbFolders.Controls.Add(_txtShotPath);
+
+            _btnShotBrowse = new Button();
+            _btnShotBrowse.Text = "Обзор…";
+            _btnShotBrowse.Location = new Point(850, 25);
+            _btnShotBrowse.Size = new Size(98, 28);
+            _btnShotBrowse.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            _btnShotBrowse.Click += delegate { BrowseInto(_txtShotPath); };
+            gbFolders.Controls.Add(_btnShotBrowse);
+
+            gbFolders.Controls.Add(Lbl("Куда:", 12, 70, 64));
+            _txtShotDest = new TextBox();
+            _txtShotDest.Location = new Point(80, 67);
+            _txtShotDest.Size = new Size(760, 24);
+            _txtShotDest.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            gbFolders.Controls.Add(_txtShotDest);
+
+            _btnShotDestBrowse = new Button();
+            _btnShotDestBrowse.Text = "Обзор…";
+            _btnShotDestBrowse.Location = new Point(850, 65);
+            _btnShotDestBrowse.Size = new Size(98, 28);
+            _btnShotDestBrowse.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            _btnShotDestBrowse.Click += delegate { PickShotDest(); };
+            gbFolders.Controls.Add(_btnShotDestBrowse);
+
+            _chkShotNear = new CheckBox();
+            _chkShotNear.Text = "Класть рядом: <Откуда>\\_Скриншоты";
+            _chkShotNear.Location = new Point(84, 98);
+            _chkShotNear.Size = new Size(380, 22);
+            _chkShotNear.Checked = true;
+            _chkShotNear.CheckedChanged += ShotNearChanged;
+            gbFolders.Controls.Add(_chkShotNear);
+
+            _tabShots.Controls.Add(gbFolders);
+
+            _btnShotScan = new Button();
+            _btnShotScan.Text = "Найти скриншоты";
+            _btnShotScan.Location = new Point(10, 136);
+            _btnShotScan.Size = new Size(160, 32);
+            _btnShotScan.Click += BtnShotScan_Click;
+            _tabShots.Controls.Add(_btnShotScan);
+
+            _btnShotMove = new Button();
+            _btnShotMove.Text = "Перенести выбранные";
+            _btnShotMove.Location = new Point(178, 136);
+            _btnShotMove.Size = new Size(190, 32);
+            _btnShotMove.Enabled = false;
+            _btnShotMove.Click += BtnShotMove_Click;
+            _tabShots.Controls.Add(_btnShotMove);
+
+            _btnShotOpenDest = new Button();
+            _btnShotOpenDest.Text = "Открыть папку";
+            _btnShotOpenDest.Location = new Point(376, 136);
+            _btnShotOpenDest.Size = new Size(140, 32);
+            _btnShotOpenDest.Click += delegate { OpenPath(GetShotDest()); };
+            _tabShots.Controls.Add(_btnShotOpenDest);
+
+            _btnShotOpenReport = new Button();
+            _btnShotOpenReport.Text = "Открыть отчёт";
+            _btnShotOpenReport.Location = new Point(524, 136);
+            _btnShotOpenReport.Size = new Size(140, 32);
+            _btnShotOpenReport.Enabled = false;
+            _btnShotOpenReport.Click += delegate { OpenPath(_lastShotReport); };
+            _tabShots.Controls.Add(_btnShotOpenReport);
+
+            _lblShotCount = new Label();
+            _lblShotCount.Location = new Point(674, 142);
+            _lblShotCount.Size = new Size(292, 20);
+            _lblShotCount.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            _lblShotCount.ForeColor = Color.FromArgb(90, 90, 90);
+            _lblShotCount.AutoEllipsis = true;
+            _lblShotCount.Text = "Укажите папку и нажмите «Найти скриншоты».";
+            _tabShots.Controls.Add(_lblShotCount);
+
+            _chkShotCopy = new CheckBox();
+            _chkShotCopy.Text = "копировать (оригиналы остаются)";
+            _chkShotCopy.Location = new Point(10, 176);
+            _chkShotCopy.Size = new Size(250, 22);
+            _tabShots.Controls.Add(_chkShotCopy);
+
+            _chkShotByMonth = new CheckBox();
+            _chkShotByMonth.Text = "раскладывать по годам-месяцам внутри папки скриншотов";
+            _chkShotByMonth.Location = new Point(270, 176);
+            _chkShotByMonth.Size = new Size(430, 22);
+            _tabShots.Controls.Add(_chkShotByMonth);
+
+            _clbShots = new CheckedListBox();
+            _clbShots.Location = new Point(10, 206);
+            _clbShots.Size = new Size(954, 300);
+            _clbShots.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            _clbShots.CheckOnClick = true;
+            _clbShots.HorizontalScrollbar = true;
+            _clbShots.Font = new Font("Consolas", 8.5f);
+            _tabShots.Controls.Add(_clbShots);
+
+            MakeDropTarget(_txtShotPath, delegate (string p) { _txtShotPath.Text = p; });
+            MakeDropTarget(_txtShotDest, delegate (string p) { _chkShotNear.Checked = false; _txtShotDest.Text = p; });
+        }
+
         // ================================================================
         //  Drag & drop папок
         // ================================================================
@@ -683,6 +825,16 @@ namespace PhotoSorter
             _chkNoDate.Enabled = !busy;
             if (_cmbMask != null) _cmbMask.Enabled = !busy && _chkRename.Checked;
             if (!busy) ApplyMaskEnabled();
+            if (_btnShotScan != null)
+            {
+                _btnShotScan.Enabled = !busy;
+                _btnShotMove.Enabled = !busy && _clbShots.Items.Count > 0;
+                _btnShotBrowse.Enabled = !busy;
+                _btnShotDestBrowse.Enabled = !busy && !_chkShotNear.Checked;
+                _chkShotNear.Enabled = !busy;
+                _chkShotCopy.Enabled = !busy;
+                _chkShotByMonth.Enabled = !busy;
+            }
             if (!busy)
             {
                 _progress.Value = 0;
@@ -726,6 +878,7 @@ namespace PhotoSorter
             opt.IncludeRaw = _chkRaw.Checked;
             opt.IncludeVideo = _chkVideo.Checked;
             opt.SeparateNoDate = _chkNoDate.Checked;
+            opt.SeparateScreenshots = _chkShotsSeparate.Checked;
             opt.CheckArchive = true;
 
             SetBusy(true);
@@ -827,6 +980,7 @@ namespace PhotoSorter
         {
             if (_engine != null) _engine.CancelRequested = true;
             if (_emptyEngine != null) _emptyEngine.CancelRequested = true;
+            if (_shotEngine != null) _shotEngine.CancelRequested = true;
             _lblStatus.Text = "Останавливаюсь после текущего файла...";
         }
 
@@ -946,6 +1100,12 @@ namespace PhotoSorter
                 string b = _txtEmptyPath.Text.Trim();
                 bool exists = roots.Exists(delegate (string r) { return string.Equals(r, b, StringComparison.OrdinalIgnoreCase); });
                 if (b.Length > 0 && !exists) roots.Add(b);
+            }
+            if (_txtShotPath != null)
+            {
+                string c = _txtShotPath.Text.Trim();
+                bool exists = roots.Exists(delegate (string r) { return string.Equals(r, c, StringComparison.OrdinalIgnoreCase); });
+                if (c.Length > 0 && !exists) roots.Add(c);
             }
             return roots;
         }
@@ -1216,6 +1376,177 @@ namespace PhotoSorter
         }
 
         // ================================================================
+        //  Скриншоты
+        // ================================================================
+
+        void UpdateShotDestFromSource()
+        {
+            if (_txtShotDest == null || _txtShotPath == null) return;
+            string src = _txtShotPath.Text.Trim();
+            _txtShotDest.Text = src.Length == 0 ? "" : Path.Combine(src, "_Скриншоты");
+        }
+
+        void ShotNearChanged(object sender, EventArgs e)
+        {
+            if (_chkShotNear == null || _txtShotDest == null) return;
+            bool near = _chkShotNear.Checked;
+            _txtShotDest.Enabled = !near;
+            if (_btnShotDestBrowse != null) _btnShotDestBrowse.Enabled = !near;
+            if (near) UpdateShotDestFromSource();
+        }
+
+        string GetShotDest()
+        {
+            if (_chkShotNear != null && _chkShotNear.Checked)
+            {
+                string src = _txtShotPath.Text.Trim();
+                return src.Length == 0 ? "" : Path.Combine(src, "_Скриншоты");
+            }
+            return _txtShotDest == null ? "" : _txtShotDest.Text.Trim();
+        }
+
+        void PickShotDest()
+        {
+            using (FolderBrowserDialog dlg = new FolderBrowserDialog())
+            {
+                dlg.Description = "Куда складывать скриншоты";
+                dlg.ShowNewFolderButton = true;
+                string cur = _txtShotDest.Text.Trim();
+                if (cur.Length > 0 && Directory.Exists(cur)) dlg.SelectedPath = cur;
+                if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                _chkShotNear.Checked = false;
+                _txtShotDest.Text = dlg.SelectedPath;
+            }
+        }
+
+        async void BtnShotScan_Click(object sender, EventArgs e)
+        {
+            if (_busy) return;
+            string path = _txtShotPath.Text.Trim();
+            if (path.Length == 0 || !Directory.Exists(path))
+            {
+                MessageBox.Show(this, "Укажите существующую папку.", "Нет папки", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            string dest = GetShotDest();
+            if (dest.Length > 0 && string.Equals(path.TrimEnd('\\'), dest.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+            {
+                MessageBox.Show(this, "Папка «Куда» совпадает с «Откуда». Укажите другую.", "Проверьте пути", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            SetBusy(true);
+            _clbShots.Items.Clear();
+            _shotItems = new List<ScreenshotItem>();
+            _btnShotMove.Enabled = false;
+            _lblShotCount.Text = "Ищу скриншоты...";
+            try
+            {
+                ScreenshotEngine engine = new ScreenshotEngine();
+                _shotEngine = engine;
+                ScreenshotScanResult res = await Task.Run(() => engine.Scan(path, dest, new Progress<ProgressInfo>(OnProgress)));
+                _shotItems = res.Found;
+                foreach (ScreenshotItem it in res.Found)
+                    _clbShots.Items.Add(it.Name + "  —  " + it.Reason, true);
+                _btnShotMove.Enabled = res.Found.Count > 0;
+                _lblShotCount.Text = res.Found.Count == 0
+                    ? "Скриншотов не найдено (проверено изображений: " + res.Scanned + ")"
+                    : "Найдено: " + res.Found.Count + " из " + res.Scanned + " изображений. Снимите галочки с лишних.";
+                _statusText.Text = _lblShotCount.Text;
+            }
+            catch (Exception ex)
+            {
+                _lblShotCount.Text = "Ошибка: " + ex.Message;
+                MessageBox.Show(this, ex.Message, "Ошибка поиска", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                SetBusy(false);
+            }
+        }
+
+        async void BtnShotMove_Click(object sender, EventArgs e)
+        {
+            if (_busy) return;
+            string path = _txtShotPath.Text.Trim();
+            if (path.Length == 0 || !Directory.Exists(path)) return;
+
+            List<ScreenshotItem> chosen = new List<ScreenshotItem>();
+            for (int i = 0; i < _clbShots.Items.Count; i++)
+            {
+                if (_clbShots.GetItemChecked(i) && i < _shotItems.Count) chosen.Add(_shotItems[i]);
+            }
+            if (chosen.Count == 0)
+            {
+                MessageBox.Show(this, "Отметьте галочками скриншоты, которые нужно перенести.", "Скриншоты", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            string dest = GetShotDest();
+            if (dest.Length == 0)
+            {
+                MessageBox.Show(this, "Укажите папку, куда складывать скриншоты.", "Нет папки", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            bool copy = _chkShotCopy.Checked;
+            bool byMonth = _chkShotByMonth.Checked;
+            string verb = copy ? "Скопировать" : "Перенести";
+            if (MessageBox.Show(this, verb + " скриншоты (" + chosen.Count + " шт.) в папку:\n" + dest + "?",
+                    "Скриншоты", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+
+            SetBusy(true);
+            _lblShotCount.Text = "Переношу...";
+            try
+            {
+                ScreenshotEngine engine = new ScreenshotEngine();
+                _shotEngine = engine;
+                ScreenshotMoveResult res = await Task.Run(() => engine.Move(chosen, path, dest, copy, byMonth, new Progress<ProgressInfo>(OnProgress)));
+
+                string reportsDir = GetReportsDir(path);
+                string stamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture);
+                string journal = Path.Combine(reportsDir, "Скриншоты_" + stamp + ".csv");
+                string report = Path.Combine(reportsDir, "Скриншоты_" + stamp + ".html");
+                res.JournalPath = journal;
+                try
+                {
+                    PathUtil.EnsureDir(reportsDir);
+                    ReportWriter.WriteShotsJournal(res, journal);
+                    ReportWriter.WriteShotsReport(res, report);
+                    res.ReportPath = report;
+                    _lastShotReport = report;
+                    _btnShotOpenReport.Enabled = true;
+                }
+                catch (Exception ex)
+                {
+                    AppendLog("Не удалось сохранить отчёт по скриншотам: " + ex.Message, true);
+                }
+
+                _clbShots.Items.Clear();
+                _shotItems = new List<ScreenshotItem>();
+                _btnShotMove.Enabled = false;
+                _lblShotCount.Text = (copy ? "Скопировано: " : "Перенесено: ") + res.Moved + "; ошибок: " + res.Errors;
+                _statusText.Text = _lblShotCount.Text;
+
+                string text = (copy ? "Скопировано" : "Перенесено") + " скриншотов: " + res.Moved;
+                if (res.Errors > 0) text += "\nОшибок: " + res.Errors;
+                text += "\n\nПапка: " + dest;
+                MessageBox.Show(this, text, "Готово", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+                RefreshReports();
+                SelectReport(report);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                SetBusy(false);
+            }
+        }
+
+        // ================================================================
         //  Настройки
         // ================================================================
 
@@ -1257,6 +1588,16 @@ namespace PhotoSorter
                 if (map.TryGetValue("raw", out v)) _chkRaw.Checked = v == "1";
                 if (map.TryGetValue("video", out v)) _chkVideo.Checked = v == "1";
                 if (map.TryGetValue("nodate", out v)) _chkNoDate.Checked = v == "1";
+                if (map.TryGetValue("shotsInSort", out v)) _chkShotsSeparate.Checked = v == "1";
+                if (map.TryGetValue("shotNear", out v)) _chkShotNear.Checked = v == "1";
+                if (map.TryGetValue("shotPath", out v) && v.Length > 0) _txtShotPath.Text = v;
+                if (map.TryGetValue("shotDest", out v) && v.Length > 0)
+                {
+                    _chkShotNear.Checked = false;
+                    _txtShotDest.Text = v;
+                }
+                if (map.TryGetValue("shotCopy", out v)) _chkShotCopy.Checked = v == "1";
+                if (map.TryGetValue("shotByMonth", out v)) _chkShotByMonth.Checked = v == "1";
             }
             catch { }
         }
@@ -1280,6 +1621,12 @@ namespace PhotoSorter
                 lines.Add("raw=" + (_chkRaw.Checked ? "1" : "0"));
                 lines.Add("video=" + (_chkVideo.Checked ? "1" : "0"));
                 lines.Add("nodate=" + (_chkNoDate.Checked ? "1" : "0"));
+                lines.Add("shotsInSort=" + (_chkShotsSeparate.Checked ? "1" : "0"));
+                lines.Add("shotPath=" + _txtShotPath.Text.Trim());
+                lines.Add("shotDest=" + (_chkShotNear.Checked ? "" : _txtShotDest.Text.Trim()));
+                lines.Add("shotNear=" + (_chkShotNear.Checked ? "1" : "0"));
+                lines.Add("shotCopy=" + (_chkShotCopy.Checked ? "1" : "0"));
+                lines.Add("shotByMonth=" + (_chkShotByMonth.Checked ? "1" : "0"));
                 File.WriteAllLines(SettingsPath, lines.ToArray());
             }
             catch { }
@@ -1297,6 +1644,7 @@ namespace PhotoSorter
                 }
                 if (_engine != null) _engine.CancelRequested = true;
                 if (_emptyEngine != null) _emptyEngine.CancelRequested = true;
+                if (_shotEngine != null) _shotEngine.CancelRequested = true;
             }
             SaveSettings();
         }

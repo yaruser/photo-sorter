@@ -400,6 +400,18 @@ namespace PhotoSorter
                     item.Note = "дата не определена";
                 }
 
+                // скриншоты — в отдельную папку, без переименования
+                if (opt.SeparateScreenshots)
+                {
+                    ScreenshotItem shot;
+                    if (ScreenshotEngine.LooksLikeScreenshot(f.FullPath, out shot))
+                    {
+                        folder = Path.Combine(opt.Destination, "_Скриншоты");
+                        newName = PathUtil.SafeName(f.BaseName, 200) + f.Ext;
+                        item.Note = "скриншот: " + shot.Reason;
+                    }
+                }
+
                 // дубль внутри набора
                 if (f.Hash != null && firstByHash.ContainsKey(f.Hash))
                 {

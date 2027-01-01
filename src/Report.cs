@@ -151,6 +151,73 @@ namespace PhotoSorter
             WriteText(path, sb.ToString());
         }
 
+        public static void WriteShotsJournal(ScreenshotMoveResult res, string path)
+        {
+            List<string[]> rows = new List<string[]>();
+            foreach (ScreenshotItem it in res.Items)
+            {
+                rows.Add(new string[]
+                {
+                    it.FullPath,
+                    it.Target,
+                    res.Copy ? "Скопировано" : "Перемещено",
+                    it.FileDate.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
+                    "Файл",
+                    it.Size.ToString(CultureInfo.InvariantCulture),
+                    "",
+                    "скриншот: " + it.Reason
+                });
+            }
+            WriteJournal(new string[] { "Исходный файл", "Куда", "Действие", "Дата снимка", "Источник даты", "Размер", "SHA256", "Примечание" }, rows, path);
+        }
+
+        public static void WriteShotsReport(ScreenshotMoveResult res, string path)
+        {
+            StringBuilder sb = new StringBuilder();
+            sb.Append("<!DOCTYPE html><html lang=\"ru\"><head><meta charset=\"utf-8\">");
+            sb.Append("<meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\">");
+            sb.Append("<title>Отчёт: скриншоты</title><style>").Append(Css).Append("</style></head><body>");
+            sb.Append("<h1>Скриншоты</h1>");
+            sb.Append("<p class=\"sub\">Отчёт сформирован: ").Append(res.Finished.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture)).Append("</p>");
+
+            sb.Append("<table>");
+            sb.Append("<tr><th>Откуда</th><td><code>").Append(H(res.Source)).Append("</code></td></tr>");
+            sb.Append("<tr><th>Куда</th><td><code>").Append(H(res.Destination)).Append("</code></td></tr>");
+            sb.Append("<tr><th>Режим</th><td>").Append(res.Copy ? "копирование" : "перемещение").Append(res.ByMonth ? ", по годам-месяцам" : ", в одну папку").Append("</td></tr>");
+            sb.Append("<tr><th>Найдено скриншотов</th><td class=\"num\">").Append(res.Total).Append("</td></tr>");
+            sb.Append("<tr><th>").Append(res.Copy ? "Скопировано" : "Перенесено").Append("</th><td class=\"num\">").Append(res.Moved).Append("</td></tr>");
+            sb.Append("<tr><th>Ошибок</th><td class=\"num\">").Append(res.Errors).Append("</td></tr>");
+            if (res.Cancelled) sb.Append("<tr><th>Замечание</th><td><span class=\"warn\">обработка прервана пользователем</span></td></tr>");
+            sb.Append("</table>");
+
+            sb.Append("<h2>Файлы (").Append(res.Items.Count).Append(")</h2>");
+            if (res.Items.Count == 0) sb.Append("<p class=\"muted\">Ничего не переносилось.</p>");
+            else
+            {
+                sb.Append("<table><tr><th class=\"num\">#</th><th>Файл</th><th>Куда</th><th>Почему скриншот</th></tr>");
+                int n = 0;
+                foreach (ScreenshotItem it in res.Items)
+                {
+                    n++;
+                    sb.Append("<tr><td class=\"num\">").Append(n).Append("</td><td><code>").Append(H(it.Name)).Append("</code></td><td><code>")
+                      .Append(H(Path.GetFileName(it.Target))).Append("</code></td><td class=\"muted\">").Append(H(it.Reason)).Append("</td></tr>");
+                }
+                sb.Append("</table>");
+            }
+
+            if (res.ErrorMessages.Count > 0)
+            {
+                sb.Append("<h2>Ошибки</h2><table><tr><th>Сообщение</th></tr>");
+                foreach (string e in res.ErrorMessages) sb.Append("<tr><td><code>").Append(H(e)).Append("</code></td></tr>");
+                sb.Append("</table>");
+            }
+
+            if (!string.IsNullOrEmpty(res.JournalPath))
+                sb.Append("<h2>Журнал</h2><p><code>").Append(H(res.JournalPath)).Append("</code></p>");
+            sb.Append("</body></html>");
+            WriteText(path, sb.ToString());
+        }
+
         public static void WriteEmptyJournal(EmptyDeleteResult res, string path)
         {
             List<string[]> rows = res.Removed.Select(p => new string[] { p }).ToList();

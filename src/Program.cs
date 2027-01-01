@@ -3,11 +3,11 @@ using System.Reflection;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Сортировка фотографий")]
-[assembly: AssemblyDescription("Раскладка фото по папкам Год\\Год-Месяц с поиском дублей")]
+[assembly: AssemblyDescription("Раскладка фото по папкам Год\\Год-Месяц, поиск дублей и скриншотов")]
 [assembly: AssemblyProduct("PhotoSorter")]
 [assembly: AssemblyCompany("")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("2.0.0.0")]
+[assembly: AssemblyFileVersion("2.0.0.0")]
 
 namespace PhotoSorter
 {
